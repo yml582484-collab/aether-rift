@@ -2041,6 +2041,14 @@
   document.addEventListener("touchend", () => Audio.unlock(), { passive: true, once: true });
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 120));
+  // iOS 内存压力下画布上下文可能被系统回收，导致画面静默冻结
+  canvas.addEventListener("contextlost", (e) => {
+    e.preventDefault(); // 请求自动恢复
+    console.error("[AetherRift] 画布上下文丢失，等待恢复");
+  });
+  canvas.addEventListener("contextrestored", () => {
+    resize(); // 重建变换矩阵，下一帧自动重绘
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && state && state.mode === "playing") {
       togglePause();
@@ -2238,12 +2246,18 @@
   bindActionButton(ui.btnBurst, triggerBurst);
 
   function loop(ts) {
+    // 先排下一帧：即使单帧逻辑异常，主循环也不会永久停摆（画面卡死）
+    requestAnimationFrame(loop);
     if (!lastTs) lastTs = ts;
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
-    update(dt);
-    render();
-    requestAnimationFrame(loop);
+    try {
+      update(dt);
+      render();
+    } catch (err) {
+      // 单帧异常只跳过该帧，不终止渲染；同时打印原因便于排查
+      console.error("[AetherRift] 主循环异常:", err);
+    }
   }
 
   state = createInitialState();
