@@ -61,11 +61,13 @@
   function resize() {
     // 手机端限制渲染分辨率，显著降低填充率压力（掉帧主因），画质损失在手机上几乎不可感
     dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2);
-    W = Math.max(320, canvas.clientWidth || window.innerWidth);
-    H = Math.max(320, canvas.clientHeight || window.innerHeight);
-    canvas.width = Math.floor(W * dpr);
-    canvas.height = Math.floor(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    vw = Math.max(320, canvas.clientWidth || window.innerWidth);
+    vh = Math.max(320, canvas.clientHeight || window.innerHeight);
+    canvas.width = Math.floor(vw * dpr);
+    canvas.height = Math.floor(vh * dpr);
+    // 世界尺寸按镜头缩放放大，同屏显示更多地图
+    W = Math.max(320, Math.floor(vw / viewZoom));
+    H = Math.max(320, Math.floor(vh / viewZoom));
     if (state && state.player) {
       state.player.x = clamp(state.player.x, 28, W - 28);
       state.player.y = clamp(state.player.y, 64, H - 28);
@@ -128,6 +130,11 @@
   let mobileAimMode = "twinstick"; // "twinstick" | "assist"
   let isTouchDevice =
     typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
+  // 手机端镜头拉远：世界坐标 = 屏幕坐标 / viewZoom，同屏可见范围更大、机体更小
+  const viewZoom = isTouchDevice ? 0.78 : 1;
+  let vw = 0; // 视口 CSS 尺寸（输入分区与屏幕空间 UI 使用）
+  let vh = 0;
 
   function enableTouchMode() {
     if (!isTouchDevice) isTouchDevice = true;
@@ -1319,6 +1326,8 @@
   }
 
   function render() {
+    // 每帧应用镜头缩放（世界坐标 → 屏幕坐标）
+    ctx.setTransform(dpr * viewZoom, 0, 0, dpr * viewZoom, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     if (state && state.shake > 0) {
@@ -1350,6 +1359,26 @@
   function drawJoystick() {
     if (!state || state.mode !== "playing") return;
 
+    // 激光准星跟随玩家（世界空间，随镜头缩放）
+    if (aimTouch.active && aimTouch.hasDir) {
+      const p = state.player;
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = C.COLORS.cyan;
+      ctx.setLineDash([6, 8]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(p.angle) * 20, p.y + Math.sin(p.angle) * 20);
+      ctx.lineTo(p.x + Math.cos(p.angle) * 210, p.y + Math.sin(p.angle) * 210);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 摇杆基座与旋钮（屏幕空间，尺寸不随镜头缩放变化）
+    ctx.save();
+    ctx.scale(1 / viewZoom, 1 / viewZoom);
+
     if (joystick.active) {
       const col = C.COLORS[state.player.polarity].main;
       ctx.save();
@@ -1379,20 +1408,6 @@
     if (aimTouch.active) {
       const col = C.COLORS.cyan;
       ctx.save();
-      // 玩家前方微弱激光准星线
-      if (aimTouch.hasDir) {
-        const p = state.player;
-        ctx.globalAlpha = 0.35;
-        ctx.strokeStyle = col;
-        ctx.setLineDash([6, 8]);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(p.x + Math.cos(p.angle) * 20, p.y + Math.sin(p.angle) * 20);
-        ctx.lineTo(p.x + Math.cos(p.angle) * 210, p.y + Math.sin(p.angle) * 210);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
       ctx.globalAlpha = 0.48;
       ctx.strokeStyle = col;
       ctx.lineWidth = 2;
@@ -1415,6 +1430,8 @@
       ctx.fill();
       ctx.restore();
     }
+
+    ctx.restore();
   }
 
   function drawBackground() {
@@ -2092,8 +2109,8 @@
 
   canvas.addEventListener("mousemove", (e) => {
     const rect = canvas.getBoundingClientRect();
-    mouse.x = e.clientX - rect.left;
-    mouse.y = e.clientY - rect.top;
+    mouse.x = (e.clientX - rect.left) / viewZoom;
+    mouse.y = (e.clientY - rect.top) / viewZoom;
     mouse.active = true;
   });
   canvas.addEventListener("mousedown", (e) => {
@@ -2119,20 +2136,20 @@
         const t = e.changedTouches[i];
         const lx = t.clientX - rect.left;
         const ly = t.clientY - rect.top;
-        if (lx < W * 0.5 && !joystick.active) {
+        if (lx < vw * 0.5 && !joystick.active) {
           joystick.active = true;
           joystick.touchId = t.identifier;
-          joystick.baseX = clamp(lx, joystick.maxR + 12, W * 0.48);
-          joystick.baseY = clamp(ly, 90, H - joystick.maxR - 14);
+          joystick.baseX = clamp(lx, joystick.maxR + 12, vw * 0.48);
+          joystick.baseY = clamp(ly, 90, vh - joystick.maxR - 14);
           joystick.curX = joystick.baseX;
           joystick.curY = joystick.baseY;
           joystick.dx = 0;
           joystick.dy = 0;
-        } else if (lx >= W * 0.5 && !aimTouch.active) {
+        } else if (lx >= vw * 0.5 && !aimTouch.active) {
           aimTouch.active = true;
           aimTouch.touchId = t.identifier;
-          aimTouch.baseX = clamp(lx, W * 0.52, W - aimTouch.maxR - 12);
-          aimTouch.baseY = clamp(ly, 90, H - aimTouch.maxR - 14);
+          aimTouch.baseX = clamp(lx, vw * 0.52, vw - aimTouch.maxR - 12);
+          aimTouch.baseY = clamp(ly, 90, vh - aimTouch.maxR - 14);
           aimTouch.curX = aimTouch.baseX;
           aimTouch.curY = aimTouch.baseY;
           aimTouch.dx = 0;
