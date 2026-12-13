@@ -128,54 +128,6 @@
   let isTouchDevice =
     typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
-  function generateAppleTouchIcon() {
-    const link = document.getElementById("appleTouchIcon");
-    if (!link) return;
-    try {
-      const c = document.createElement("canvas");
-      c.width = 180;
-      c.height = 180;
-      const g = c.getContext("2d");
-      if (!g) return;
-      const bg = g.createRadialGradient(90, 86, 12, 90, 90, 108);
-      bg.addColorStop(0, "#141c3d");
-      bg.addColorStop(1, "#050711");
-      g.fillStyle = bg;
-      g.fillRect(0, 0, 180, 180);
-
-      const dual = g.createLinearGradient(24, 24, 156, 156);
-      dual.addColorStop(0, "#ffb84d");
-      dual.addColorStop(0.5, "#3ee8ff");
-      dual.addColorStop(1, "#c26dff");
-
-      g.strokeStyle = dual;
-      g.lineWidth = 4;
-      g.beginPath();
-      g.arc(90, 90, 62, 0, Math.PI * 2);
-      g.stroke();
-
-      g.fillStyle = dual;
-      g.beginPath();
-      g.moveTo(90, 34);
-      g.lineTo(126, 120);
-      g.lineTo(90, 102);
-      g.lineTo(54, 120);
-      g.closePath();
-      g.fill();
-
-      g.fillStyle = "#eef6ff";
-      g.beginPath();
-      g.moveTo(90, 54);
-      g.lineTo(106, 98);
-      g.lineTo(90, 90);
-      g.lineTo(74, 98);
-      g.closePath();
-      g.fill();
-
-      link.href = c.toDataURL("image/png");
-    } catch (_) {}
-  }
-
   function enableTouchMode() {
     if (!isTouchDevice) isTouchDevice = true;
     rootEl.classList.add("is-touch");
@@ -2295,7 +2247,6 @@
   }
 
   state = createInitialState();
-  generateAppleTouchIcon();
   resize();
   updateRecordsUI();
   ui.btnSound.classList.add("active");
