@@ -59,7 +59,8 @@
   let dpr = 1;
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // 手机端限制渲染分辨率，显著降低填充率压力（掉帧主因），画质损失在手机上几乎不可感
+    dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2);
     W = Math.max(320, canvas.clientWidth || window.innerWidth);
     H = Math.max(320, canvas.clientHeight || window.innerHeight);
     canvas.width = Math.floor(W * dpr);
@@ -121,7 +122,7 @@
     curY: 0,
     dx: 0,
     dy: 0,
-    maxR: 50,
+    maxR: 66,
     hasDir: false,
   };
   let mobileAimMode = "twinstick"; // "twinstick" | "assist"
@@ -262,9 +263,11 @@
     });
   }
 
+  const particleCap = isTouchDevice ? Math.round(C.MAX_PARTICLES * 0.55) : C.MAX_PARTICLES;
+
   function spawnParticles(x, y, color, count, speedMin = 40, speedMax = 240, size = 3) {
     for (let i = 0; i < count; i++) {
-      if (state.particles.length >= C.MAX_PARTICLES) {
+      if (state.particles.length >= particleCap) {
         state.particles.shift();
       }
       const ang = Math.random() * Math.PI * 2;
@@ -635,7 +638,7 @@
     const p = state.player;
     if (p.invuln > 0 || state.mode !== "playing") return;
     p.hp -= 1;
-    p.invuln = C.PLAYER.INVULN_HIT;
+    p.invuln = isTouchDevice ? Math.max(C.PLAYER.INVULN_HIT, 1.25) : C.PLAYER.INVULN_HIT;
     state.combo = 1;
     state.comboTimer = 0;
     state.hitstop = 0.05;
@@ -1499,13 +1502,15 @@
   function drawSlashes() {
     for (const s of state.slashes) {
       ctx.save();
+      ctx.globalAlpha = 0.9;
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = 4;
-      ctx.shadowBlur = 16;
-      ctx.shadowColor = s.color;
+      ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.moveTo(s.x1, s.y1);
       ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.restore();
     }
@@ -1667,8 +1672,6 @@
       }
 
       ctx.translate(e.x, e.y);
-      ctx.shadowBlur = e.type === "boss" ? 24 : 12;
-      ctx.shadowColor = col;
       ctx.strokeStyle = col;
       ctx.fillStyle = "rgba(10, 14, 30, 0.88)";
       ctx.lineWidth = e.type === "boss" ? 3.5 : 2.3;
@@ -1710,24 +1713,33 @@
 
   function drawBullets() {
     ctx.save();
+    // 用双层圆替代 shadowBlur 发光：视觉近似但渲染开销大幅降低（手机帧率关键优化）
     for (const b of state.playerBullets) {
       const col = C.COLORS[b.polarity].main;
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.fillStyle = "#ffffff";
-      ctx.shadowBlur = 10;
-      ctx.shadowColor = col;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2;
       ctx.stroke();
     }
 
     for (const b of state.enemyBullets) {
       const col = C.COLORS[b.polarity].main;
       const same = b.polarity === state.player.polarity;
-      ctx.shadowBlur = same ? 8 : 13;
-      ctx.shadowColor = col;
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.fillStyle = same ? "#0d1328" : col;
       ctx.strokeStyle = col;
       ctx.lineWidth = same ? 2.5 : 1.5;
@@ -1743,8 +1755,6 @@
     ctx.save();
     ctx.strokeStyle = C.COLORS.cyan;
     ctx.lineWidth = 2.2;
-    ctx.shadowBlur = 10;
-    ctx.shadowColor = C.COLORS.cyan;
     for (const a of state.arcs) {
       const mx = (a.x1 + a.x2) / 2 + rand(-16, 16);
       const my = (a.y1 + a.y2) / 2 + rand(-16, 16);
@@ -1772,15 +1782,14 @@
   }
 
   function drawParticles() {
+    // 小尺寸粒子用矩形直绘并省去 save/restore，手机端批量渲染更快
     for (const pt of state.particles) {
-      ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const s = pt.size;
+      ctx.fillRect(pt.x - s, pt.y - s, s * 2, s * 2);
     }
+    ctx.globalAlpha = 1;
   }
 
   function drawFloatTexts() {
