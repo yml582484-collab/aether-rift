@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#050711" />
+  <title>星轨裂隙 · AETHER RIFT</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="game-root">
+    <canvas id="gameCanvas" tabindex="0"></canvas>
+
+    <!-- 顶部 HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="stat-card">
+          <div class="stat-label">装甲生命</div>
+          <div id="hpBars" class="hp-pips"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label-row">
+            <span>极性切换</span>
+            <span id="polarityBadge" class="polarity-badge solar">阳炎 · SOLAR</span>
+          </div>
+          <div class="bar-track">
+            <div id="energyFill" class="bar-fill energy-fill"></div>
+          </div>
+          <div class="bar-sub">
+            <span id="dashStatus">折跃就绪 [Shift]</span>
+            <span id="burstStatus">脉冲 <b id="energyPct">0%</b> [E]</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="wave-pill">
+          <span class="wave-tag">第 <b id="waveNum">1</b> 波</span>
+          <span class="divider">·</span>
+          <span id="waveEnemyCount" class="enemy-count">剩余 0</span>
+        </div>
+        <div id="bossBarWrap" class="boss-bar-wrap hidden">
+          <div class="boss-title-row">
+            <span id="bossName">双极观测者</span>
+            <span id="bossHpText">100%</span>
+          </div>
+          <div class="boss-track">
+            <div id="bossHpFill" class="boss-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="score-card">
+          <div class="score-main">
+            <span class="score-label">得分</span>
+            <span id="scoreNum" class="score-val">0</span>
+          </div>
+          <div class="combo-row">
+            <span id="comboBadge" class="combo-badge">x1.0</span>
+            <span id="absorbCount" class="absorb-stat">吸收 0</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btnAutoFire" class="icon-btn active" title="自动射击开关 [F]">自动火</button>
+          <button id="btnSound" class="icon-btn" title="音效/音乐开关 [M]">音效 开</button>
+          <button id="btnPause" class="icon-btn" title="暂停 [Esc / P]">暂停</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 已获取升级模块展示栏 -->
+    <div id="relicBar" class="relic-bar hidden"></div>
+
+    <!-- 移动端左半屏虚拟摇杆提示（仅触屏设备激活后显示） -->
+    <div id="touchHint" class="touch-hint hidden">左屏拖动移动 · 自动锁敌</div>
+
+    <!-- 底部极性/技能快捷操作栏（兼顾鼠标与触屏多点触控） -->
+    <div id="mobileControls" class="action-dock hidden">
+      <button id="btnPolarity" class="dock-btn solar" type="button">切换极性 [Space/右键]</button>
+      <button id="btnDash" class="dock-btn" type="button">折跃冲刺 [Shift]</button>
+      <button id="btnBurst" class="dock-btn burst" type="button">星轨脉冲 [E]</button>
+    </div>
+
+    <!-- 主菜单叠加层 -->
+    <section id="startScreen" class="overlay">
+      <div class="panel hero-panel">
+        <div class="hero-kicker">GEMINI 4 · 极性弹幕动作肉鸽</div>
+        <h1 class="hero-title">星轨裂隙 <span>AETHER RIFT</span></h1>
+        <p class="hero-desc">
+          在双色极性之间高速切换——<strong>同色吸收弹幕充能，异色触发 1.6× 暴击克制</strong>。利用时停折跃斩切开敌阵，在每一波后构筑属于你的超维矩阵。
+        </p>
+
+        <div class="guide-grid">
+          <div class="guide-item">
+            <div class="guide-icon solar-dot"></div>
+            <div>
+              <div class="guide-title">双极核心 [Space / 右键]</div>
+              <div class="guide-text">切换 <b>阳炎(金)</b> / <b>暗蚀(紫)</b>；接触同色弹幕不掉血并转化为能量！</div>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon cyan-dot"></div>
+            <div>
+              <div class="guide-title">折跃斩 [Shift]</div>
+              <div class="guide-text">短暂时间膨胀并高速穿梭，无敌帧穿过敌群留下延迟爆裂斩痕。</div>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon burst-dot"></div>
+            <div>
+              <div class="guide-title">星轨脉冲 [E / Q]</div>
+              <div class="guide-text">能量满 100% 时引爆全屏共振波，将敌方弹幕反转为追踪飞弹。</div>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon move-dot"></div>
+            <div>
+              <div class="guide-title">移动与瞄准 [WASD / 触屏摇杆]</div>
+              <div class="guide-text">电脑端鼠标瞄准，手机端<b>左半屏任意拖动</b>移动并智能锁敌，按 <b>F</b> 切手动火。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="best-strip">
+          <span>最高分 <b id="bestScore">0</b></span>
+          <span>最高波次 <b id="bestWave">0</b></span>
+          <span>最高连击 <b id="bestCombo">x1.0</b></span>
+        </div>
+
+        <div class="hero-cta">
+          <button id="btnStart" class="primary-btn">启动跃迁引擎 · 开始游戏</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 升级三选一面板 -->
+    <section id="upgradeScreen" class="overlay hidden">
+      <div class="panel upgrade-panel">
+        <div class="hero-kicker">波次净化完成 · 选择超维模块</div>
+        <h2 class="section-title">构筑你的战机矩阵</h2>
+        <div id="upgradeCards" class="upgrade-grid"></div>
+      </div>
+    </section>
+
+    <!-- 暂停面板 -->
+    <section id="pauseScreen" class="overlay hidden">
+      <div class="panel modal-panel">
+        <div class="hero-kicker">战术暂停</div>
+        <h2 class="section-title">引擎待命中</h2>
+        <div class="modal-actions">
+          <button id="btnResume" class="primary-btn">继续战斗 [Esc]</button>
+          <button id="btnRestartFromPause" class="secondary-btn">重新开始</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 结算面板 -->
+    <section id="gameOverScreen" class="overlay hidden">
+      <div class="panel modal-panel">
+        <div class="hero-kicker">信号中断 · 跃迁终止</div>
+        <h2 class="section-title">星轨战斗报告</h2>
+        <div class="result-grid">
+          <div class="result-box"><span>最终得分</span><b id="finalScore">0</b></div>
+          <div class="result-box"><span>抵达波次</span><b id="finalWave">1</b></div>
+          <div class="result-box"><span>最大连击</span><b id="finalCombo">x1.0</b></div>
+          <div class="result-box"><span>吸收弹幕</span><b id="finalAbsorb">0</b></div>
+        </div>
+        <div id="newRecordBanner" class="record-banner hidden">打破历史最高纪录！</div>
+        <div class="modal-actions">
+          <button id="btnRetry" class="primary-btn">再次出击</button>
+          <button id="btnBackMenu" class="secondary-btn">返回主菜单</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/upgrades.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
