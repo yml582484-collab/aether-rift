@@ -1,0 +1,20 @@
+{
+  "name": "星轨裂隙 · AETHER RIFT",
+  "short_name": "星轨裂隙",
+  "description": "双极性弹幕吸收与时停折跃动作肉鸽游戏",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050711",
+  "theme_color": "#050711",
+  "categories": ["games", "action"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

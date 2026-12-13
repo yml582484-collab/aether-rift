@@ -322,6 +322,14 @@ body {
   background: rgba(62, 232, 255, 0.12);
 }
 
+.touch-only {
+  display: none;
+}
+
+.is-touch .touch-only {
+  display: inline-block;
+}
+
 /* 遗物/模块条 */
 .relic-bar {
   position: absolute;

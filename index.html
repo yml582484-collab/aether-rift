@@ -5,9 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="星轨裂隙" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#050711" />
   <title>星轨裂隙 · AETHER RIFT</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="icons/icon.svg" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -66,6 +70,7 @@
         </div>
         <div class="hud-actions">
           <button id="btnAutoFire" class="icon-btn active" title="自动射击开关 [F]">自动火</button>
+          <button id="btnAimMode" class="icon-btn touch-only active" title="触屏瞄准模式">双摇杆</button>
           <button id="btnSound" class="icon-btn" title="音效/音乐开关 [M]">音效 开</button>
           <button id="btnPause" class="icon-btn" title="暂停 [Esc / P]">暂停</button>
         </div>
@@ -75,8 +80,8 @@
     <!-- 已获取升级模块展示栏 -->
     <div id="relicBar" class="relic-bar hidden"></div>
 
-    <!-- 移动端左半屏虚拟摇杆提示（仅触屏设备激活后显示） -->
-    <div id="touchHint" class="touch-hint hidden">左屏拖动移动 · 自动锁敌</div>
+    <!-- 移动端双摇杆提示（仅触屏设备激活后显示） -->
+    <div id="touchHint" class="touch-hint hidden">左屏移动 · 右屏摇杆瞄准</div>
 
     <!-- 底部极性/技能快捷操作栏（兼顾鼠标与触屏多点触控） -->
     <div id="mobileControls" class="action-dock hidden">
@@ -91,7 +96,7 @@
         <div class="hero-kicker">GEMINI 4 · 极性弹幕动作肉鸽</div>
         <h1 class="hero-title">星轨裂隙 <span>AETHER RIFT</span></h1>
         <p class="hero-desc">
-          在双色极性之间高速切换——<strong>同色吸收弹幕充能，异色触发 1.6× 暴击克制</strong>。利用时停折跃斩切开敌阵，在每一波后构筑属于你的超维矩阵。
+          在双色极性之间高速切换——<strong>同色吸收弹幕充能，异色触发 1.75× 暴击克制（同色仅 0.85× 伤害）</strong>。利用时停折跃斩切开敌阵，在每一波后构筑属于你的超维矩阵。
         </p>
 
         <div class="guide-grid">
@@ -119,8 +124,8 @@
           <div class="guide-item">
             <div class="guide-icon move-dot"></div>
             <div>
-              <div class="guide-title">移动与瞄准 [WASD / 触屏摇杆]</div>
-              <div class="guide-text">电脑端鼠标瞄准，手机端<b>左半屏任意拖动</b>移动并智能锁敌，按 <b>F</b> 切手动火。</div>
+              <div class="guide-title">双摇杆与瞄准 [WASD / 触屏]</div>
+              <div class="guide-text">电脑端鼠标瞄准；手机端<b>左屏移动、右屏拖动瞄准</b>，未拉右摇杆时沿航向射击（右上角可切换模式）。</div>
             </div>
           </div>
         </div>

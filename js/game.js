@@ -28,6 +28,7 @@
     relicBar: document.getElementById("relicBar"),
     mobileControls: document.getElementById("mobileControls"),
     btnAutoFire: document.getElementById("btnAutoFire"),
+    btnAimMode: document.getElementById("btnAimMode"),
     btnSound: document.getElementById("btnSound"),
     btnPause: document.getElementById("btnPause"),
     btnPolarity: document.getElementById("btnPolarity"),
@@ -111,9 +112,69 @@
     dy: 0,
     maxR: 52,
   };
-  const aimTouch = { active: false, touchId: null, x: 0, y: 0 };
+  const aimTouch = {
+    active: false,
+    touchId: null,
+    baseX: 0,
+    baseY: 0,
+    curX: 0,
+    curY: 0,
+    dx: 0,
+    dy: 0,
+    maxR: 50,
+    hasDir: false,
+  };
+  let mobileAimMode = "twinstick"; // "twinstick" | "assist"
   let isTouchDevice =
     typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
+  function generateAppleTouchIcon() {
+    const link = document.getElementById("appleTouchIcon");
+    if (!link) return;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 180;
+      c.height = 180;
+      const g = c.getContext("2d");
+      if (!g) return;
+      const bg = g.createRadialGradient(90, 86, 12, 90, 90, 108);
+      bg.addColorStop(0, "#141c3d");
+      bg.addColorStop(1, "#050711");
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 180, 180);
+
+      const dual = g.createLinearGradient(24, 24, 156, 156);
+      dual.addColorStop(0, "#ffb84d");
+      dual.addColorStop(0.5, "#3ee8ff");
+      dual.addColorStop(1, "#c26dff");
+
+      g.strokeStyle = dual;
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(90, 90, 62, 0, Math.PI * 2);
+      g.stroke();
+
+      g.fillStyle = dual;
+      g.beginPath();
+      g.moveTo(90, 34);
+      g.lineTo(126, 120);
+      g.lineTo(90, 102);
+      g.lineTo(54, 120);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = "#eef6ff";
+      g.beginPath();
+      g.moveTo(90, 54);
+      g.lineTo(106, 98);
+      g.lineTo(90, 90);
+      g.lineTo(74, 98);
+      g.closePath();
+      g.fill();
+
+      link.href = c.toDataURL("image/png");
+    } catch (_) {}
+  }
 
   function enableTouchMode() {
     if (!isTouchDevice) isTouchDevice = true;
@@ -139,6 +200,9 @@
     joystick.dy = 0;
     aimTouch.active = false;
     aimTouch.touchId = null;
+    aimTouch.dx = 0;
+    aimTouch.dy = 0;
+    aimTouch.hasDir = false;
   }
 
   const stars = Array.from({ length: 85 }, () => ({
@@ -528,7 +592,7 @@
   function damageEnemy(enemy, rawDmg, atkPolarity, allowChain = false) {
     if (!enemy || enemy.hp <= 0) return;
     const isCrit = enemy.polarity !== atkPolarity;
-    const dmg = Math.round(rawDmg * (isCrit ? 1.6 : 1));
+    const dmg = Math.round(rawDmg * (isCrit ? 1.75 : 0.85));
     enemy.hp -= dmg;
     enemy.hitFlash = 0.11;
 
@@ -784,11 +848,34 @@
     p.x = clamp(p.x, 24, W - 24);
     p.y = clamp(p.y, 68, H - 24);
 
-    // 瞄准方向：右屏触控拖动优先；桌面端鼠标瞄准；否则智能锁敌
-    if (aimTouch.active) {
-      p.angle = Math.atan2(aimTouch.y - p.y, aimTouch.x - p.x);
+    // 瞄准方向：
+    // 1) 手机右摇杆拖动时精准双摇杆瞄准
+    // 2) 桌面端鼠标瞄准
+    // 3) 手机未拉右摇杆时：默认“双摇杆/航向模式”仅沿移动航向射击（带正前方 ±14° 窄角微修正，不再360°自动回头秒杀）；若手动切到“辅瞄”则温和锁最近敌
+    if (aimTouch.active && aimTouch.hasDir) {
+      p.angle = Math.atan2(aimTouch.dy, aimTouch.dx);
     } else if (mouse.active && !isTouchDevice) {
       p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+    } else if (isTouchDevice && mobileAimMode === "twinstick") {
+      if (joystick.active && (joystick.dx !== 0 || joystick.dy !== 0)) {
+        const moveAng = Math.atan2(joystick.dy, joystick.dx);
+        let targetAng = moveAng;
+        let bestConeDist = 340;
+        for (const e of state.enemies) {
+          if (e.spawnWarmup > 0) continue;
+          const d = dist(p.x, p.y, e.x, e.y);
+          if (d > bestConeDist) continue;
+          const ea = Math.atan2(e.y - p.y, e.x - p.x);
+          let diff = ea - moveAng;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= 0.24) {
+            bestConeDist = d;
+            targetAng = moveAng + diff * 0.65;
+          }
+        }
+        p.angle = targetAng;
+      }
     } else if (state.enemies.length > 0) {
       let nearest = null;
       let minD = Infinity;
@@ -804,8 +891,8 @@
       p.angle = Math.atan2(joystick.dy, joystick.dx);
     }
 
-    // 射击
-    const wantsFire = state.autoFire || mouse.down || aimTouch.active;
+    // 射击：双摇杆主动拉右摇杆时即开火；否则跟随自动火或鼠标左键
+    const wantsFire = state.autoFire || mouse.down || (aimTouch.active && aimTouch.hasDir);
     if (wantsFire && p.fireCd <= 0 && p.dashTimer <= 0) {
       shootPlayerWeapon();
       p.fireCd = C.PLAYER.FIRE_RATE * state.stats.fireRateMult;
@@ -1306,30 +1393,73 @@
   }
 
   function drawJoystick() {
-    if (!joystick.active || !state || state.mode !== "playing") return;
-    const col = C.COLORS[state.player.polarity].main;
-    ctx.save();
-    ctx.globalAlpha = 0.45;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(joystick.baseX, joystick.baseY, joystick.maxR, 0, Math.PI * 2);
-    ctx.stroke();
+    if (!state || state.mode !== "playing") return;
 
-    ctx.globalAlpha = 0.14;
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(joystick.baseX, joystick.baseY, joystick.maxR, 0, Math.PI * 2);
-    ctx.fill();
+    if (joystick.active) {
+      const col = C.COLORS[state.player.polarity].main;
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(joystick.baseX, joystick.baseY, joystick.maxR, 0, Math.PI * 2);
+      ctx.stroke();
 
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = col;
-    ctx.shadowBlur = 14;
-    ctx.shadowColor = col;
-    ctx.beginPath();
-    ctx.arc(joystick.curX, joystick.curY, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(joystick.baseX, joystick.baseY, joystick.maxR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = col;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = col;
+      ctx.beginPath();
+      ctx.arc(joystick.curX, joystick.curY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (aimTouch.active) {
+      const col = C.COLORS.cyan;
+      ctx.save();
+      // 玩家前方微弱激光准星线
+      if (aimTouch.hasDir) {
+        const p = state.player;
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = col;
+        ctx.setLineDash([6, 8]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x + Math.cos(p.angle) * 20, p.y + Math.sin(p.angle) * 20);
+        ctx.lineTo(p.x + Math.cos(p.angle) * 210, p.y + Math.sin(p.angle) * 210);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.globalAlpha = 0.48;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(aimTouch.baseX, aimTouch.baseY, aimTouch.maxR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(aimTouch.baseX, aimTouch.baseY, aimTouch.maxR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = col;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = col;
+      ctx.beginPath();
+      ctx.arc(aimTouch.curX, aimTouch.curY, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawBackground() {
@@ -1785,7 +1915,18 @@
     ui.absorbCount.textContent = `吸收 ${state.absorbedTotal}`;
 
     if (ui.touchHint) {
-      ui.touchHint.classList.toggle("hidden", !isTouchDevice || state.mode !== "playing" || joystick.active);
+      ui.touchHint.textContent =
+        mobileAimMode === "twinstick"
+          ? "左屏移动 · 右屏拖动摇杆精准瞄准"
+          : "左屏移动 · 右屏拖动瞄准（闲置时自动锁敌）";
+      ui.touchHint.classList.toggle(
+        "hidden",
+        !isTouchDevice || state.mode !== "playing" || joystick.active || aimTouch.active
+      );
+    }
+    if (ui.btnAimMode) {
+      ui.btnAimMode.textContent = mobileAimMode === "twinstick" ? "双摇杆" : "辅锁敌";
+      ui.btnAimMode.classList.toggle("active", mobileAimMode === "twinstick");
     }
   }
 
@@ -1921,6 +2062,20 @@
     ui.btnAutoFire.textContent = state.autoFire ? "自动火" : "手动火";
   }
 
+  function toggleMobileAimMode() {
+    mobileAimMode = mobileAimMode === "twinstick" ? "assist" : "twinstick";
+    if (state && state.mode === "playing") {
+      addFloatText(
+        state.player.x,
+        state.player.y - 26,
+        mobileAimMode === "twinstick" ? "双摇杆手动瞄准（高挑战）" : "智能辅助锁敌模式",
+        C.COLORS.cyan,
+        1.05
+      );
+      syncHUD();
+    }
+  }
+
   function toggleSound() {
     const on = Audio.toggle();
     ui.btnSound.textContent = on ? "音效 开" : "音效 关";
@@ -1982,7 +2137,7 @@
   });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-  // 移动端多点触控虚拟摇杆 + 右半屏可选拖拽瞄准
+  // 移动端双摇杆：左半屏移动摇杆 + 右半屏瞄准摇杆
   canvas.addEventListener(
     "touchstart",
     (e) => {
@@ -1995,20 +2150,25 @@
         const t = e.changedTouches[i];
         const lx = t.clientX - rect.left;
         const ly = t.clientY - rect.top;
-        if (lx < W * 0.56 && !joystick.active) {
+        if (lx < W * 0.5 && !joystick.active) {
           joystick.active = true;
           joystick.touchId = t.identifier;
-          joystick.baseX = clamp(lx, joystick.maxR + 12, W * 0.52);
+          joystick.baseX = clamp(lx, joystick.maxR + 12, W * 0.48);
           joystick.baseY = clamp(ly, 90, H - joystick.maxR - 14);
           joystick.curX = joystick.baseX;
           joystick.curY = joystick.baseY;
           joystick.dx = 0;
           joystick.dy = 0;
-        } else if (!aimTouch.active) {
+        } else if (lx >= W * 0.5 && !aimTouch.active) {
           aimTouch.active = true;
           aimTouch.touchId = t.identifier;
-          aimTouch.x = lx;
-          aimTouch.y = ly;
+          aimTouch.baseX = clamp(lx, W * 0.52, W - aimTouch.maxR - 12);
+          aimTouch.baseY = clamp(ly, 90, H - aimTouch.maxR - 14);
+          aimTouch.curX = aimTouch.baseX;
+          aimTouch.curY = aimTouch.baseY;
+          aimTouch.dx = 0;
+          aimTouch.dy = 0;
+          aimTouch.hasDir = false;
         }
       }
       syncHUD();
@@ -2043,12 +2203,25 @@
             joystick.dx = 0;
             joystick.dy = 0;
           } else {
-            joystick.dx = ((joystick.curX - joystick.baseX) / joystick.maxR);
-            joystick.dy = ((joystick.curY - joystick.baseY) / joystick.maxR);
+            joystick.dx = (joystick.curX - joystick.baseX) / joystick.maxR;
+            joystick.dy = (joystick.curY - joystick.baseY) / joystick.maxR;
           }
         } else if (aimTouch.active && t.identifier === aimTouch.touchId) {
-          aimTouch.x = lx;
-          aimTouch.y = ly;
+          const vx = lx - aimTouch.baseX;
+          const vy = ly - aimTouch.baseY;
+          const d = Math.hypot(vx, vy);
+          if (d > aimTouch.maxR) {
+            aimTouch.curX = aimTouch.baseX + (vx / d) * aimTouch.maxR;
+            aimTouch.curY = aimTouch.baseY + (vy / d) * aimTouch.maxR;
+          } else {
+            aimTouch.curX = lx;
+            aimTouch.curY = ly;
+          }
+          if (d >= 8) {
+            aimTouch.dx = vx / d;
+            aimTouch.dy = vy / d;
+            aimTouch.hasDir = true;
+          }
         }
       }
     },
@@ -2067,6 +2240,9 @@
       if (aimTouch.active && t.identifier === aimTouch.touchId) {
         aimTouch.active = false;
         aimTouch.touchId = null;
+        aimTouch.dx = 0;
+        aimTouch.dy = 0;
+        aimTouch.hasDir = false;
       }
     }
     if (state && state.mode === "playing") syncHUD();
@@ -2103,6 +2279,7 @@
   ui.btnBackMenu.addEventListener("click", returnToMenu);
   ui.btnPause.addEventListener("click", togglePause);
   ui.btnAutoFire.addEventListener("click", toggleAutoFire);
+  if (ui.btnAimMode) ui.btnAimMode.addEventListener("click", toggleMobileAimMode);
   ui.btnSound.addEventListener("click", toggleSound);
   bindActionButton(ui.btnPolarity, togglePolarity);
   bindActionButton(ui.btnDash, triggerDash);
@@ -2118,6 +2295,7 @@
   }
 
   state = createInitialState();
+  generateAppleTouchIcon();
   resize();
   updateRecordsUI();
   ui.btnSound.classList.add("active");
