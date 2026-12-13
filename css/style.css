@@ -726,22 +726,43 @@ body {
 @media (max-width: 720px) {
   .hud {
     padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
-    gap: 5px;
+    gap: 6px;
+    flex-wrap: nowrap;
   }
   .hud-left,
   .hud-right {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .hud-left {
+    flex-direction: column;
+    align-items: flex-start;
     gap: 5px;
   }
-  /* 手机端去掉毛玻璃（渲染开销大且遮挡感知更强），改用低透明度底色 */
+  .hud-right {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  /* 手机端：极低透明度底色，尽量不遮挡战场 */
   .stat-card,
-  .score-card,
   .wave-pill,
   .boss-bar-wrap {
     backdrop-filter: none;
-    background: rgba(9, 13, 27, 0.52);
+    background: rgba(8, 12, 24, 0.3);
+    border: 1px solid rgba(130, 165, 255, 0.12);
     box-shadow: none;
-    padding: 5px 7px;
+    padding: 5px 8px;
     border-radius: 9px;
+  }
+  /* 得分面板完全无底色，只保留文字 */
+  .score-card {
+    min-width: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0 2px;
   }
   .stat-card {
     min-width: 0;
@@ -751,11 +772,11 @@ body {
     font-size: 10px;
     margin-bottom: 3px;
     gap: 5px;
+    white-space: nowrap;
   }
   .hp-pip {
     width: 10px;
     height: 7px;
-    gap: 3px;
   }
   .hp-pips {
     gap: 3px;
@@ -767,12 +788,10 @@ body {
     font-size: 9px;
     margin-top: 2px;
     gap: 5px;
-  }
-  .score-card {
-    min-width: 0;
+    white-space: nowrap;
   }
   .score-val {
-    font-size: 15px;
+    font-size: 16px;
   }
   .combo-row {
     font-size: 10px;
@@ -780,6 +799,7 @@ body {
   .wave-pill {
     font-size: 11px;
     gap: 5px;
+    white-space: nowrap;
   }
   .wave-tag b {
     font-size: 13px;
@@ -789,17 +809,23 @@ body {
   }
   .hud-center {
     min-width: 0;
+    flex: 0 1 auto;
   }
   .boss-bar-wrap {
-    width: min(220px, 58vw);
+    width: min(200px, 52vw);
+  }
+  /* 系统按钮 2×2 网格，替代竖向长条 */
+  .hud-actions {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 3px;
   }
   .icon-btn {
-    padding: 4px 7px;
+    padding: 3px 6px;
     font-size: 10px;
     border-radius: 7px;
-  }
-  .hud-actions {
-    gap: 4px;
+    background: rgba(8, 12, 24, 0.4);
+    white-space: nowrap;
   }
   .overlay {
     align-items: flex-start;
@@ -819,10 +845,15 @@ body {
   .relic-chip {
     font-size: 10px;
     padding: 3px 6px;
+    background: rgba(8, 12, 24, 0.42);
   }
+  /* 操作提示移到底部居中，避开左下模块条与右下技能键 */
   .touch-hint {
     font-size: 10px;
     padding: 4px 9px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(8, 12, 24, 0.38);
   }
   .action-dock {
     flex-direction: column;
@@ -836,7 +867,8 @@ body {
     border-radius: 12px;
     font-size: 12px;
     backdrop-filter: none;
-    background: rgba(10, 15, 32, 0.62);
+    background: rgba(10, 15, 32, 0.42);
+    border-color: rgba(130, 165, 255, 0.2);
   }
   .dock-btn {
     padding: 8px 11px;
@@ -847,7 +879,33 @@ body {
 @media (max-height: 480px) and (orientation: landscape) {
   .hud {
     padding-top: max(4px, env(safe-area-inset-top));
-    gap: 4px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .hud-left,
+  .hud-right {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .hud-left {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  /* 横屏：同样极低透明度 */
+  .stat-card,
+  .wave-pill,
+  .boss-bar-wrap {
+    backdrop-filter: none;
+    background: rgba(8, 12, 24, 0.3);
+    border-color: rgba(130, 165, 255, 0.12);
+    box-shadow: none;
+  }
+  .score-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0 2px;
   }
   /* 横屏屏幕高度有限：精简状态文字，只保留核心信息 */
   .bar-sub {
@@ -868,13 +926,22 @@ body {
   }
   .wave-pill {
     padding: 4px 6px;
+    white-space: nowrap;
   }
   .boss-bar-wrap {
     width: min(180px, 42vw);
   }
+  /* 系统按钮 2×2，节省纵向空间 */
+  .hud-actions {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 3px;
+  }
   .icon-btn {
     padding: 3px 6px;
     font-size: 10px;
+    background: rgba(8, 12, 24, 0.4);
+    white-space: nowrap;
   }
   .overlay {
     align-items: flex-start;
@@ -913,6 +980,7 @@ body {
     padding: 6px 9px;
     font-size: 11px;
     border-radius: 10px;
+    background: rgba(10, 15, 32, 0.42);
   }
   .relic-bar {
     max-width: 34vw;
@@ -920,6 +988,9 @@ body {
   }
   .is-touch .relic-bar {
     bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .relic-chip {
+    background: rgba(8, 12, 24, 0.42);
   }
   .touch-hint {
     display: none !important;
